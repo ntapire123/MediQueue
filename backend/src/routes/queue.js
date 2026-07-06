@@ -40,6 +40,20 @@ router.get(
   asyncHandler(queueController.getProviderQueue)
 );
 
+router.get(
+  '/all',
+  authenticate,
+  requireRole('provider'),
+  asyncHandler(queueController.getAllEntries)
+);
+
+router.get(
+  '/token/:token',
+  authenticate,
+  requireRole('provider'),
+  asyncHandler(queueController.getEntryByToken)
+);
+
 router.patch(
   '/:id/status',
   authenticate,

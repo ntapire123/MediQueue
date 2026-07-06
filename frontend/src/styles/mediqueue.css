@@ -603,3 +603,55 @@ body {
 body.has-preview-nav {
   padding-bottom: 52px;
 }
+
+/* Custom styles for Provider Portal tabs & Mock Scanner */
+.scanner-container {
+  width: 280px;
+  height: 220px;
+  border-color: #475569 !important; /* slate-600 */
+}
+
+.scanner-laser {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(180deg, transparent, #ef4444, transparent);
+  box-shadow: 0 0 12px #ef4444;
+  animation: scanLaser 3s linear infinite;
+  z-index: 10;
+}
+
+.scanner-target {
+  width: 140px;
+  height: 140px;
+  border: 2px dashed rgba(0, 150, 136, 0.6); /* primary teal */
+  box-shadow: 0 0 0 1000px rgba(15, 23, 42, 0.45); /* overlay shadow */
+  pointer-events: none;
+}
+
+@keyframes scanLaser {
+  0% {
+    top: 5%;
+  }
+  50% {
+    top: 95%;
+  }
+  100% {
+    top: 5%;
+  }
+}
+
+.border-bottom-dashed {
+  border-bottom: 1px dashed #e2e8f0;
+}
+
+.border-bottom-dashed:last-child {
+  border-bottom: none;
+}
+
+.truncate-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

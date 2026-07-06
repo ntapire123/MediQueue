@@ -1,5 +1,5 @@
 import QueueEntry from '../models/QueueEntry.js';
-import { analyzeSymptoms } from '../services/gemini.js';
+import { analyzeSymptoms, generateSimpleInstructions } from '../services/gemini.js';
 import { isValidObjectId } from '../utils/mongo.js';
 import {
   buildQueueStatus,
@@ -126,7 +126,7 @@ export async function getProviderQueue(req, res) {
 }
 
 export async function updateStatus(req, res) {
-  const { status } = req.body;
+  const { status, prescription } = req.body;
   const allowed = ['waiting', 'called', 'completed', 'cancelled'];
 
   if (!isValidObjectId(req.params.id)) {
@@ -137,9 +137,19 @@ export async function updateStatus(req, res) {
     return res.status(400).json({ error: 'Invalid status' });
   }
 
+  const updateFields = { status };
+  if (prescription !== undefined) {
+    updateFields.prescription = prescription || null;
+    if (prescription) {
+      updateFields.simplifiedInstructions = await generateSimpleInstructions(prescription);
+    } else {
+      updateFields.simplifiedInstructions = null;
+    }
+  }
+
   const entry = await QueueEntry.findByIdAndUpdate(
     req.params.id,
-    { status },
+    updateFields,
     { new: true }
   ).populate('user', 'fullName');
 
@@ -148,4 +158,40 @@ export async function updateStatus(req, res) {
   }
 
   res.json({ entry: mapQueueEntry(entry) });
+}
+
+export async function getAllEntries(req, res) {
+  const entries = await QueueEntry.find({})
+    .populate('user', 'fullName email dateOfBirth')
+    .sort({ createdAt: -1 });
+
+  const mapped = entries.map((entry) => {
+    const base = mapQueueEntry(entry);
+    return {
+      ...base,
+      patientEmail: entry.user?.email || 'N/A',
+      patientDob: entry.user?.dateOfBirth || 'N/A',
+    };
+  });
+
+  res.json({ entries: mapped });
+}
+
+export async function getEntryByToken(req, res) {
+  const { token } = req.params;
+  const entry = await QueueEntry.findOne({ token })
+    .populate('user', 'fullName email dateOfBirth');
+
+  if (!entry) {
+    return res.status(404).json({ error: 'Queue token not found' });
+  }
+
+  const base = mapQueueEntry(entry);
+  res.json({
+    entry: {
+      ...base,
+      patientEmail: entry.user?.email || 'N/A',
+      patientDob: entry.user?.dateOfBirth || 'N/A',
+    },
+  });
 }

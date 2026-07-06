@@ -92,3 +92,49 @@ Additional notes: ${notes || 'None'}`;
     return fallbackTriage({ symptoms, severity, notes });
   }
 }
+
+const SIMPLIFY_PROMPT = `You are a medical assistant. You are given a doctor's clinical prescription or recommendation notes (which may contain medical abbreviations like 'qd', 'bid', 'tid', 'prn', 'po', chemical names, and complex clinical jargon).
+Your task is to translate this prescription into very clear, friendly, simple, and patient-centered instructions in plain English.
+Explain:
+1. What the medicine is and what it does (in simple terms).
+2. Exactly how and when to take it, including details like with or without food.
+3. Any warnings or basic lifestyle recommendations mentioned (like avoiding cold drinks, resting, etc.).
+Keep the response relatively brief, compassionate, and easy to read for a layperson.
+Do not include any markdown headings or extra introductory text. Start directly with the simplified explanation.`;
+
+function fallbackSimplify(prescription) {
+  let text = prescription;
+  text = text.replace(/\bqd\b/gi, 'once daily');
+  text = text.replace(/\bbid\b/gi, 'twice daily');
+  text = text.replace(/\btid\b/gi, 'three times daily');
+  text = text.replace(/\bqid\b/gi, 'four times daily');
+  text = text.replace(/\bprn\b/gi, 'as needed');
+  text = text.replace(/\bpo\b/gi, 'by mouth');
+  text = text.replace(/\bpc\b/gi, 'after meals');
+  text = text.replace(/\bac\b/gi, 'before meals');
+  text = text.replace(/\bhs\b/gi, 'at bedtime');
+  
+  return `Please follow these clinical instructions: ${text}.`;
+}
+
+export async function generateSimpleInstructions(prescription) {
+  if (!prescription) return '';
+  if (!genAI) {
+    return fallbackSimplify(prescription);
+  }
+
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-2.0-flash',
+  });
+
+  try {
+    const result = await model.generateContent([
+      { text: SIMPLIFY_PROMPT },
+      { text: `Doctor's Notes: ${prescription}` },
+    ]);
+    return result.response.text().trim();
+  } catch (err) {
+    console.error('Gemini prescription simplification failed, using fallback:', err.message);
+    return fallbackSimplify(prescription);
+  }
+}

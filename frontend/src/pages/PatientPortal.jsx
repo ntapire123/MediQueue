@@ -293,9 +293,20 @@ function LiveTracking({ status, loading }) {
           <div className="card shadow-sm border-0 h-100">
             <div className="card-body p-4 text-center">
               <h5 className="fw-bold mb-4">Your Token</h5>
-              <div className="qr-placeholder" aria-label="QR code placeholder" />
+              <div className="mb-3">
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${entry.token}`}
+                  alt="QR Code"
+                  className="img-fluid border p-2 bg-white rounded"
+                  style={{ width: '150px', height: '150px' }}
+                />
+              </div>
               <p className="token-id mb-3">{entry.token}</p>
-              <button type="button" className="btn btn-outline-muted w-100">
+              <button
+                type="button"
+                className="btn btn-outline-muted w-100"
+                onClick={() => window.open(`https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${entry.token}`, '_blank')}
+              >
                 <i className="bi bi-download me-2" />
                 Download Token
               </button>
@@ -308,6 +319,8 @@ function LiveTracking({ status, loading }) {
 }
 
 function VisitHistory({ history, loading }) {
+  const [expandedToken, setExpandedToken] = useState(null);
+
   if (loading) {
     return (
       <div className="text-center py-5">
@@ -334,24 +347,84 @@ function VisitHistory({ history, loading }) {
                   <th>Your Symptoms</th>
                   <th>AI Score</th>
                   <th>Status</th>
+                  <th className="text-end pe-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {history.map((row) => (
-                  <tr key={row.token}>
-                    <td className="font-monospace small">{row.token}</td>
-                    <td>{formatDate(row.createdAt)}</td>
-                    <td className="text-truncate" style={{ maxWidth: '180px' }}>
-                      {row.symptoms.join(', ')}
-                    </td>
-                    <td>{row.urgencyScore}/100</td>
-                    <td>
-                      <span className="badge status-completed rounded-pill text-capitalize">
-                        {row.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {history.map((row) => {
+                  const isExpanded = expandedToken === row.token;
+                  return (
+                    <>
+                      <tr key={row.token} className="border-bottom">
+                        <td className="font-monospace small">{row.token}</td>
+                        <td>{formatDate(row.createdAt)}</td>
+                        <td className="text-truncate" style={{ maxWidth: '180px' }}>
+                          {row.symptoms.join(', ')}
+                        </td>
+                        <td>{row.urgencyScore}/100</td>
+                        <td>
+                          <span className={`badge rounded-pill text-capitalize ${
+                            row.status === 'completed' ? 'status-completed' :
+                            row.status === 'cancelled' ? 'bg-danger bg-opacity-15 text-danger' :
+                            row.status === 'called' ? 'bg-primary bg-opacity-15 text-primary' : 'bg-warning bg-opacity-15 text-warning'
+                          }`}>
+                            {row.status}
+                          </span>
+                        </td>
+                        <td className="text-end pe-3">
+                          <button
+                            type="button"
+                            className="btn btn-outline-teal btn-sm"
+                            onClick={() => setExpandedToken(isExpanded ? null : row.token)}
+                          >
+                            {isExpanded ? 'Hide Details' : 'View Details'}
+                          </button>
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr className="bg-light bg-opacity-25">
+                          <td colSpan="6" className="p-3">
+                            <div className="bg-white border rounded p-3 text-start shadow-none">
+                              <h6 className="fw-bold text-teal mb-3 pb-2 border-bottom">
+                                <i className="bi bi-file-earmark-medical me-1" />
+                                Visit Details: {row.token}
+                              </h6>
+                              <div className="row g-3 mb-3">
+                                <div className="col-md-6">
+                                  <div className="text-muted small">AI Triage Classification</div>
+                                  <div className="fw-bold text-danger">{row.priorityLevel} PRIORITY ({row.urgencyScore}/100)</div>
+                                  <p className="small text-secondary mb-0">{row.aiSummary}</p>
+                                </div>
+                                <div className="col-md-6">
+                                  <div className="text-muted small">Initial Recommendations</div>
+                                  <p className="small text-danger fw-semibold mb-0">{row.recommendation}</p>
+                                </div>
+                              </div>
+                              
+                              <div className="bg-light p-3 rounded border border-primary-subtle">
+                                <div className="fw-bold text-primary small mb-2">
+                                  <i className="bi bi-capsule me-1" /> Doctor's Treatment Plan & Prescription:
+                                </div>
+                                <p className="small font-monospace text-dark bg-white border p-2 rounded">
+                                  {row.prescription || "No prescription notes logged for this visit."}
+                                </p>
+                                
+                                {row.prescription && (
+                                  <div className="mt-3 border-top pt-2">
+                                    <div className="fw-bold text-success small mb-1">
+                                      <i className="bi bi-cpu me-1" /> AI Translated Instructions (Easy to Understand):
+                                    </div>
+                                    <p className="small mb-0 text-secondary">{row.simplifiedInstructions}</p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  );
+                })}
               </tbody>
             </table>
           </div>

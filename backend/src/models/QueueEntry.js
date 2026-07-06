@@ -48,6 +48,14 @@ const queueEntrySchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    prescription: {
+      type: String,
+      default: null,
+    },
+    simplifiedInstructions: {
+      type: String,
+      default: null,
+    },
     status: {
       type: String,
       enum: ['waiting', 'called', 'completed', 'cancelled'],

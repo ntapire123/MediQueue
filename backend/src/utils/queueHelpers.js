@@ -34,6 +34,8 @@ export function mapQueueEntry(entry) {
     recommendation: entry.recommendation,
     detectedSymptoms: entry.detectedSymptoms,
     aiSummary: entry.aiSummary,
+    prescription: entry.prescription,
+    simplifiedInstructions: entry.simplifiedInstructions,
     status: entry.status,
     createdAt: entry.createdAt,
   };

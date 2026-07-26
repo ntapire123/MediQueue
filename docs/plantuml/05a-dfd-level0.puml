@@ -1,0 +1,32 @@
+@startuml MediQueue_DFD_Context
+title MediQueue — Context Diagram (DFD Level 0)
+
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam ArrowColor #263238
+skinparam ArrowThickness 1.5
+skinparam defaultTextAlignment center
+skinparam nodesep 100
+skinparam ranksep 80
+
+rectangle "Patient" as Patient #FFFFFF
+circle "0\n\nMediQueue\nSystem" as S #BBDEFB
+rectangle "Provider" as Provider #FFFFFF
+rectangle "Google\nGemini AI" as G #FFFFFF
+
+' Force positions: Patient | System | Provider, Gemini under System
+Patient -[hidden]right-> S
+S -[hidden]right-> Provider
+S -[hidden]down-> G
+
+Patient -right-> S : credentials\nsymptoms, severity\nstatus request
+S -left-> Patient : auth token\nqueue token & wait\nhistory & prescription
+
+S -right-> Provider : auth token\nlive queue & stats\npatient details
+Provider -left-> S : credentials\ncall / complete / cancel\ntoken scan, prescription
+
+S -down-> G : symptoms /\nprescription text
+G -up-> S : urgency score /\nsimplified Rx
+
+@enduml

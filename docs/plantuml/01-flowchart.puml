@@ -1,0 +1,68 @@
+@startuml MediQueue_Overall_Flowchart
+title MediQueue — Overall System Flowchart
+skinparam activityBackgroundColor #E8F4FC
+skinparam activityBorderColor #1A5F7A
+skinparam diamondBackgroundColor #FFF3CD
+
+start
+
+:Open MediQueue (React SPA);
+
+if (Have account?) then (No)
+  :Register as Patient;
+  :Receive JWT;
+else (Yes)
+  :Sign In (email + password);
+  :Receive JWT;
+endif
+
+if (Role?) then (Patient)
+
+  partition "Patient Flow" {
+    :Enter symptoms, severity, notes;
+    :Submit Join Queue;
+    :AI Triage (Gemini)\nurgency score + priority;
+
+    if (Already in active queue?) then (Yes)
+      :Show error (409);
+      stop
+    else (No)
+      :Create QueueEntry\nGenerate token + QR;
+      :Show position &\nestimated wait;
+    endif
+
+    while (Status = waiting or called?) is (Yes)
+      :Poll my-status (every 10s);
+      :Update position & wait estimate;
+    endwhile (Completed / Cancelled)
+
+    :View visit history,\nprescription &\nsimplified instructions;
+  }
+
+else (Provider)
+
+  partition "Provider Flow" {
+    :Open Provider Portal;
+    :View live priority queue\n(poll every 15s);
+
+    switch (Action?)
+    case (Call Next)
+      :Call Next / Call patient;
+      :Status = called;
+    case (Check-in)
+      :Scan QR / enter token;
+      :Lookup patient entry;
+    case (Complete)
+      :Complete visit;
+      :Enter prescription\n(+ optional follow-up);
+      :AI simplify prescription;
+      :Status = completed;
+    case (Cancel / Restore)
+      :Cancel or restore entry;
+    endswitch
+  }
+
+endif
+
+stop
+@enduml

@@ -1,0 +1,28 @@
+@startuml MediQueue_Seq_JoinQueue
+title Sequence — Patient Joins Queue
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor Patient
+participant "Patient Portal" as UI
+participant "API" as API
+participant "Gemini AI" as AI
+database MongoDB as DB
+
+Patient -> UI : Enter symptoms + severity
+Patient -> UI : Submit Join Queue
+UI -> API : POST /api/queue/join
+API -> DB : Check for active entry
+
+alt Already waiting or called
+  API --> UI : 409 Conflict
+  UI --> Patient : Already in queue
+else Allowed to join
+  API -> AI : Analyze symptoms
+  AI --> API : Urgency score + priority
+  API -> DB : Create QueueEntry\n(token, status=waiting)
+  API --> UI : Token, position, wait time
+  UI --> Patient : Show QR + tracking info
+end
+
+@enduml

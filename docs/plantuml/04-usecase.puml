@@ -1,0 +1,58 @@
+@startuml MediQueue_Use_Case
+title MediQueue — Use Case Diagram
+
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam packageStyle rectangle
+skinparam packageBorderThickness 2
+skinparam actorStyle stick
+skinparam usecaseBorderColor #263238
+skinparam ArrowColor #263238
+skinparam nodesep 25
+skinparam ranksep 30
+
+left to right direction
+
+actor Patient
+actor Provider
+
+rectangle "MediQueue System" {
+  usecase "Register" as UC1
+  usecase "Login" as UC2
+  usecase "Join Queue" as UC3
+  usecase "Analyze Symptoms" as UC4
+  usecase "Track Queue Status" as UC5
+  usecase "View Queue Token" as UC6
+  usecase "View Visit History" as UC7
+  usecase "View Live Queue" as UC8
+  usecase "Call Patient" as UC9
+  usecase "Check In Patient" as UC10
+  usecase "Complete Visit" as UC11
+  usecase "Simplify Prescription" as UC12
+  usecase "Cancel Queue Entry" as UC13
+  usecase "View Patient Records" as UC14
+}
+
+' Patient associations (left actor)
+Patient --> UC1
+Patient --> UC2
+Patient --> UC3
+Patient --> UC5
+Patient --> UC6
+Patient --> UC7
+
+' Provider associations (right actor)
+UC2 <-- Provider
+UC8 <-- Provider
+UC9 <-- Provider
+UC10 <-- Provider
+UC11 <-- Provider
+UC13 <-- Provider
+UC14 <-- Provider
+
+' Short include links only
+UC3 ..> UC4 : <<include>>
+UC11 ..> UC12 : <<include>>
+
+@enduml

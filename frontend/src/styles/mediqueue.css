@@ -606,9 +606,29 @@ body.has-preview-nav {
 
 /* Custom styles for Provider Portal tabs & Mock Scanner */
 .scanner-container {
-  width: 280px;
-  height: 220px;
+  width: min(100%, 360px);
+  height: 270px;
   border-color: #475569 !important; /* slate-600 */
+}
+
+.scanner-container-live {
+  background: #0f172a;
+  border-color: #0d9488 !important;
+}
+
+.scanner-container video,
+.scanner-container canvas,
+.scanner-container img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+}
+
+.scanner-container #mq-qr-reader,
+.scanner-container #mq-qr-reader > div {
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
 }
 
 .scanner-laser {

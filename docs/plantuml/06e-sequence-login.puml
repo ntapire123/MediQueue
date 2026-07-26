@@ -1,0 +1,26 @@
+@startuml MediQueue_Seq_Login
+title Sequence — User Login
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor User
+participant "Sign In Page" as UI
+participant "API" as API
+database MongoDB as DB
+
+User -> UI : Enter email, password\n(select Patient or Provider)
+UI -> API : POST /api/auth/login
+API -> DB : Find user by email
+API -> API : Verify password (bcrypt)
+
+alt Wrong role or credentials
+  API --> UI : 401 / 403 Error
+  UI --> User : Login failed
+else Success
+  API -> API : Sign JWT
+  API --> UI : token + user
+  UI -> UI : Store JWT
+  UI --> User : Redirect by role\nPatient → /patient/queue\nProvider → /provider
+end
+
+@enduml

@@ -71,10 +71,10 @@ export const api = {
 
   providerEntryByToken: (token) => request(`/queue/token/${token}`),
 
-  updateQueueStatus: (id, status, prescription) =>
+  updateQueueStatus: (id, status, prescription, followUp) =>
     request(`/queue/${id}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status, prescription }),
+      body: JSON.stringify({ status, prescription, followUp }),
     }),
 };
 

@@ -1,0 +1,25 @@
+@startuml MediQueue_Seq_QRCheckIn
+title Sequence — Provider QR / Token Check-in
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor Patient
+actor Provider
+participant "Provider Portal" as UI
+participant "API" as API
+database MongoDB as DB
+
+Patient -> Provider : Show QR token
+Provider -> UI : Scan QR / enter token
+UI -> API : GET /api/queue/token/{token}
+API -> DB : Find entry + patient
+API --> UI : Patient + triage details
+UI --> Provider : Display check-in record
+
+Provider -> UI : Update status\n(call / complete / cancel)
+UI -> API : PATCH /queue/{id}/status
+API -> DB : Persist new status
+API --> UI : Updated entry
+UI --> Provider : Confirmation
+
+@enduml

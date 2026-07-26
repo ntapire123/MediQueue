@@ -2,10 +2,12 @@ import QueueEntry from '../models/QueueEntry.js';
 import { analyzeSymptoms, generateSimpleInstructions } from '../services/gemini.js';
 import { isValidObjectId } from '../utils/mongo.js';
 import {
+  ACTIVE_STATUSES,
   buildQueueStatus,
   formatWaitMinutes,
   generateToken,
   mapQueueEntry,
+  priorityFromScore,
 } from '../utils/queueHelpers.js';
 
 function validateSymptoms(symptoms) {
@@ -36,7 +38,7 @@ export async function joinQueue(req, res) {
 
   const active = await QueueEntry.findOne({
     user: req.user.id,
-    status: { $in: ['waiting', 'called'] },
+    status: { $in: ACTIVE_STATUSES },
   });
 
   if (active) {
@@ -50,6 +52,10 @@ export async function joinQueue(req, res) {
   });
 
   const token = await generateToken();
+  // Keep the priority level in lockstep with the urgency score so the queue
+  // ordering is always consistent and functional, even if the AI returns a
+  // level that disagrees with the score it produced.
+  const priorityLevel = priorityFromScore(analysis.urgencyScore);
   const entry = await QueueEntry.create({
     token,
     user: req.user.id,
@@ -57,7 +63,7 @@ export async function joinQueue(req, res) {
     severity: severity ?? 5,
     notes: notes || null,
     urgencyScore: analysis.urgencyScore,
-    priorityLevel: analysis.priorityLevel,
+    priorityLevel,
     recommendation: analysis.recommendation,
     detectedSymptoms: analysis.detectedSymptoms,
     aiSummary: analysis.summary,
@@ -71,7 +77,7 @@ export async function joinQueue(req, res) {
 export async function getMyStatus(req, res) {
   const entry = await QueueEntry.findOne({
     user: req.user.id,
-    status: { $in: ['waiting', 'called'] },
+    status: { $in: ACTIVE_STATUSES },
   })
     .populate('user', 'fullName')
     .sort({ createdAt: -1 });
@@ -94,7 +100,7 @@ export async function getHistory(req, res) {
 
 export async function getProviderQueue(req, res) {
   const entries = await QueueEntry.find({
-    status: { $in: ['waiting', 'called'] },
+    status: { $in: ACTIVE_STATUSES },
   })
     .populate('user', 'fullName')
     .sort({ urgencyScore: -1, createdAt: 1 });
@@ -126,7 +132,7 @@ export async function getProviderQueue(req, res) {
 }
 
 export async function updateStatus(req, res) {
-  const { status, prescription } = req.body;
+  const { status, prescription, followUp } = req.body;
   const allowed = ['waiting', 'called', 'completed', 'cancelled'];
 
   if (!isValidObjectId(req.params.id)) {
@@ -145,6 +151,13 @@ export async function updateStatus(req, res) {
     } else {
       updateFields.simplifiedInstructions = null;
     }
+  }
+
+  if (followUp !== undefined) {
+    const required = Boolean(followUp && followUp.required);
+    updateFields.followUpRequired = required;
+    updateFields.followUpDate = required ? followUp.date || null : null;
+    updateFields.followUpNotes = required ? followUp.notes || null : null;
   }
 
   const entry = await QueueEntry.findByIdAndUpdate(

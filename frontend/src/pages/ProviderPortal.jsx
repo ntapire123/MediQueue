@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import BrandLogo from '../components/BrandLogo';
+import QrCameraScanner from '../components/QrCameraScanner';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../routes';
 
@@ -79,6 +80,11 @@ export default function ProviderPortal() {
   const [completingPatientId, setCompletingPatientId] = useState(null);
   const [prescriptionText, setPrescriptionText] = useState('');
 
+  // Follow-up scheduling state (part of the complete-visit flow)
+  const [followUpRequired, setFollowUpRequired] = useState(false);
+  const [followUpDate, setFollowUpDate] = useState('');
+  const [followUpNotes, setFollowUpNotes] = useState('');
+
   // Load active queue data (for Overview and Live Queue)
   const loadQueue = useCallback(async () => {
     try {
@@ -126,6 +132,9 @@ export default function ProviderPortal() {
   const triggerCompleteFlow = (id) => {
     setCompletingPatientId(id);
     setPrescriptionText('');
+    setFollowUpRequired(false);
+    setFollowUpDate('');
+    setFollowUpNotes('');
     setShowPrescriptionModal(true);
   };
 
@@ -134,10 +143,23 @@ export default function ProviderPortal() {
     if (!completingPatientId) return;
     setActionLoading(true);
     try {
-      await api.updateQueueStatus(completingPatientId, 'completed', prescriptionText);
+      const followUp = {
+        required: followUpRequired,
+        date: followUpRequired ? followUpDate : '',
+        notes: followUpRequired ? followUpNotes : '',
+      };
+      await api.updateQueueStatus(
+        completingPatientId,
+        'completed',
+        prescriptionText,
+        followUp
+      );
       setShowPrescriptionModal(false);
       setCompletingPatientId(null);
       setPrescriptionText('');
+      setFollowUpRequired(false);
+      setFollowUpDate('');
+      setFollowUpNotes('');
       await loadQueue();
       if (activeNav === 'patients') {
         await loadAllEntries();
@@ -201,40 +223,40 @@ export default function ProviderPortal() {
   };
 
   // Scanner Search Method
-  const handleScannerSearch = async (e) => {
-    if (e) e.preventDefault();
-    if (!scannerToken.trim()) return;
+  const lookupToken = useCallback(async (rawToken) => {
+    const token = String(rawToken || '').trim();
+    if (!token) return;
+    setScannerToken(token);
     setScannerLoading(true);
     setScannerError('');
     setScannerResult(null);
     setScannerFeedback('');
     try {
-      const data = await api.providerEntryByToken(scannerToken.trim());
+      const data = await api.providerEntryByToken(token);
       setScannerResult(data.entry);
+      setScannerFeedback('QR / token matched successfully.');
+      setTimeout(() => setScannerFeedback(''), 3000);
     } catch (err) {
       setScannerError(err.message || 'Token not found in database');
     } finally {
       setScannerLoading(false);
     }
+  }, []);
+
+  const handleScannerSearch = async (e) => {
+    if (e) e.preventDefault();
+    await lookupToken(scannerToken);
   };
 
-  const handleSimulateScan = () => {
-    const target = entries[0]?.token || 'T-20260706-1';
-    setScannerToken(target);
-    setScannerLoading(true);
-    setTimeout(async () => {
-      setScannerError('');
-      setScannerResult(null);
-      setScannerFeedback('');
-      try {
-        const data = await api.providerEntryByToken(target);
-        setScannerResult(data.entry);
-      } catch {
-        setScannerError(`Token "${target}" not found. Join queue as patient to create active token.`);
-      } finally {
-        setScannerLoading(false);
-      }
-    }, 1200);
+  const handleQrScan = (decodedText) => {
+    // Patient QR encodes the token string directly (e.g. T-20260725-1).
+    // Also accept a URL that ends with the token.
+    let token = decodedText.trim();
+    const tokenMatch = token.match(/T-\d{8}-\d+/i);
+    if (tokenMatch) {
+      token = tokenMatch[0].toUpperCase();
+    }
+    lookupToken(token);
   };
 
   const handleLogout = () => {
@@ -850,12 +872,21 @@ export default function ProviderPortal() {
                                                 </td>
                                                 <td className="text-capitalize">{visit.status}</td>
                                                 <td>
-                                                  {visit.prescription ? (
+                                                  {visit.prescription || visit.followUpRequired ? (
                                                     <div style={{ maxWidth: '300px' }}>
-                                                      <div className="small fw-bold text-primary">Notes: {visit.prescription}</div>
-                                                      <div className="small text-success border border-success-subtle bg-success bg-opacity-10 p-1.5 rounded mt-1">
-                                                        <i className="bi bi-cpu me-1" /> <strong>Patient Helper Note:</strong> {visit.simplifiedInstructions}
-                                                      </div>
+                                                      {visit.prescription && (
+                                                        <>
+                                                          <div className="small fw-bold text-primary">Notes: {visit.prescription}</div>
+                                                          <div className="small text-success border border-success-subtle bg-success bg-opacity-10 p-1.5 rounded mt-1">
+                                                            <i className="bi bi-cpu me-1" /> <strong>Patient Helper Note:</strong> {visit.simplifiedInstructions}
+                                                          </div>
+                                                        </>
+                                                      )}
+                                                      {visit.followUpRequired && (
+                                                        <div className="small text-warning-emphasis border border-warning-subtle bg-warning bg-opacity-10 p-1.5 rounded mt-1">
+                                                          <i className="bi bi-calendar-check me-1" /> <strong>Follow-up{visit.followUpDate ? ` (${visit.followUpDate})` : ''}:</strong> {visit.followUpNotes || 'Requested'}
+                                                        </div>
+                                                      )}
                                                     </div>
                                                   ) : (
                                                     <span className="text-muted small">None</span>
@@ -885,30 +916,23 @@ export default function ProviderPortal() {
         {/* Tab 4: CHECK-IN SCANNER */}
         {activeNav === 'scanner' && (
           <div className="row g-4">
-            {/* Left side scanner graphics */}
+            {/* Left side live QR camera */}
             <div className="col-lg-6">
               <div className="card shadow-sm border-0 text-center h-100">
                 <div className="card-body p-4 d-flex flex-column justify-content-center">
-                  <h5 className="fw-bold mb-3">AI Queue Barcode / QR Scanner</h5>
+                  <h5 className="fw-bold mb-3">Patient Token QR Scanner</h5>
                   <p className="text-secondary small mb-4">
-                    Simulate scanning the patient&apos;s digital token on their screen.
+                    Start the camera and scan the QR code on the patient&apos;s token screen,
+                    or type the token manually below.
                   </p>
 
-                  {/* Scanning Camera Graphic Container */}
-                  <div className="scanner-container mb-4 position-relative mx-auto bg-dark rounded border border-secondary shadow overflow-hidden">
-                    {/* Sliding Red Laser line */}
-                    <div className="scanner-laser" />
-                    {/* Scanner Target Box */}
-                    <div className="scanner-target position-absolute start-50 top-50 translate-middle rounded" />
-                    
-                    {/* Animated graphic icons */}
-                    <div className="text-white-50 position-absolute start-50 top-50 translate-middle">
-                      <i className="bi bi-qr-code-scan display-1 opacity-25" />
-                    </div>
-                  </div>
+                  <QrCameraScanner
+                    active={activeNav === 'scanner'}
+                    onScan={handleQrScan}
+                  />
 
-                  <form onSubmit={handleScannerSearch} className="px-md-4">
-                    <div className="mb-3">
+                  <form onSubmit={handleScannerSearch} className="px-md-4 mt-4">
+                    <div className="mb-0">
                       <label htmlFor="token-input" className="form-label fw-bold text-secondary small">
                         Manual Token Entry
                       </label>
@@ -929,18 +953,6 @@ export default function ProviderPortal() {
                           {scannerLoading ? 'Checking...' : 'Lookup'}
                         </button>
                       </div>
-                    </div>
-
-                    <div className="d-flex gap-2 justify-content-center">
-                      <button
-                        type="button"
-                        className="btn btn-outline-teal px-4"
-                        onClick={handleSimulateScan}
-                        disabled={scannerLoading}
-                      >
-                        <i className="bi bi-camera me-1" />
-                        Simulate Camera Scan
-                      </button>
                     </div>
                   </form>
 
@@ -1056,6 +1068,23 @@ export default function ProviderPortal() {
                         </div>
                       )}
 
+                      {/* Display scheduled follow-up */}
+                      {scannerResult.followUpRequired && (
+                        <div className="border border-warning-subtle p-3 rounded text-start mb-4 bg-warning bg-opacity-10">
+                          <div className="fw-bold text-warning-emphasis small mb-1">
+                            <i className="bi bi-calendar-check me-1" /> Follow-up Scheduled
+                          </div>
+                          {scannerResult.followUpDate && (
+                            <p className="small mb-1 text-dark">
+                              <strong>Date:</strong> {scannerResult.followUpDate}
+                            </p>
+                          )}
+                          <p className="small mb-0 text-secondary">
+                            {scannerResult.followUpNotes || 'Follow-up visit requested.'}
+                          </p>
+                        </div>
+                      )}
+
                       {/* Interactive scanner actions */}
                       <div className="d-flex flex-column gap-2">
                         {scannerResult.status === 'waiting' && (
@@ -1148,6 +1177,49 @@ export default function ProviderPortal() {
                 onChange={(e) => setPrescriptionText(e.target.value)}
               />
             </div>
+
+            {/* Follow-up scheduling */}
+            <div className="border rounded p-3 mb-3 bg-light bg-opacity-50">
+              <div className="form-check mb-2">
+                <input
+                  className="form-check-input"
+                  type="checkbox"
+                  id="modal-followup-required"
+                  checked={followUpRequired}
+                  onChange={(e) => setFollowUpRequired(e.target.checked)}
+                />
+                <label className="form-check-label fw-semibold small" htmlFor="modal-followup-required">
+                  <i className="bi bi-calendar-plus text-teal me-1" />
+                  Schedule a follow-up visit
+                </label>
+              </div>
+              {followUpRequired && (
+                <div className="row g-2 mt-1">
+                  <div className="col-md-5">
+                    <label htmlFor="modal-followup-date" className="form-label small text-muted mb-1">Follow-up Date</label>
+                    <input
+                      id="modal-followup-date"
+                      type="date"
+                      className="form-control form-control-sm"
+                      value={followUpDate}
+                      onChange={(e) => setFollowUpDate(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-md-7">
+                    <label htmlFor="modal-followup-notes" className="form-label small text-muted mb-1">Reason / Instructions</label>
+                    <input
+                      id="modal-followup-notes"
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="e.g. Re-check blood pressure, review lab results"
+                      value={followUpNotes}
+                      onChange={(e) => setFollowUpNotes(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="d-flex justify-content-end gap-2">
               <button
                 type="button"

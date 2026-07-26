@@ -1,0 +1,32 @@
+@startuml MediQueue_Seq_CallComplete
+title Sequence — Provider Calls Next & Completes Visit
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor Provider
+participant "Provider Portal" as UI
+participant "API" as API
+participant "Gemini AI" as AI
+database MongoDB as DB
+
+Provider -> UI : Open live queue
+UI -> API : GET /api/queue
+API -> DB : Load waiting + called entries
+API --> UI : Priority-sorted queue
+
+Provider -> UI : Click Call Next
+UI -> API : PATCH /queue/{id}/status\nstatus = called
+API -> DB : Update status
+API --> UI : Patient called
+UI --> Provider : Show active patient
+
+Provider -> UI : Complete visit\n(+ prescription, follow-up)
+UI -> API : PATCH /queue/{id}/status\nstatus = completed
+API -> DB : Save prescription
+API -> AI : Simplify prescription text
+AI --> API : Plain-English instructions
+API -> DB : Save simplifiedInstructions
+API --> UI : Visit completed
+UI --> Provider : Queue refreshed
+
+@enduml

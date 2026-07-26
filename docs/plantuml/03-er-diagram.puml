@@ -1,0 +1,45 @@
+@startuml MediQueue_ER_Diagram
+title MediQueue — Entity Relationship Diagram
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+hide circle
+hide methods
+
+entity "User" as User {
+  * _id : ObjectId <<PK>>
+  --
+  * email : String <<unique>>
+  * passwordHash : String
+  * fullName : String
+  * role : enum {patient, provider}
+  dateOfBirth : String
+  createdAt : Date
+  updatedAt : Date
+}
+
+entity "QueueEntry" as QE {
+  * _id : ObjectId <<PK>>
+  --
+  * token : String <<unique>>
+  * user : ObjectId <<FK>>
+  * symptoms : String[]
+  * severity : Number (1–10)
+  notes : String
+  * urgencyScore : Number (0–100)
+  * priorityLevel : String\n{CRITICAL, HIGH, MEDIUM, LOW}
+  * recommendation : String
+  * detectedSymptoms : String[]
+  aiSummary : String
+  prescription : String
+  simplifiedInstructions : String
+  followUpRequired : Boolean
+  followUpDate : String
+  followUpNotes : String
+  * status : enum\n{waiting, called, completed, cancelled}
+  createdAt : Date
+  updatedAt : Date
+}
+
+User ||--o{ QE : "has (1:N)"
+
+@enduml

@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../routes';
-import { PRIMARY_SYMPTOMS } from '../data/mockData';
 
 function priorityBadgeClass(level) {
   if (level === 'CRITICAL') return 'bg-danger';
@@ -55,41 +54,93 @@ function PatientSidebar({ activeTab, onTabChange, onLogout }) {
 }
 
 function JoinQueueForm({ onSubmit, submitting, error }) {
-  const [selectedSymptoms, setSelectedSymptoms] = useState([]);
+  const [symptoms, setSymptoms] = useState([]);
+  const [symptomInput, setSymptomInput] = useState('');
   const [severity, setSeverity] = useState(5);
   const [notes, setNotes] = useState('');
-  const showWarning = selectedSymptoms.length === 0;
+  const showWarning = symptoms.length === 0;
 
-  const toggleSymptom = (symptom) => {
-    setSelectedSymptoms((prev) =>
-      prev.includes(symptom)
-        ? prev.filter((s) => s !== symptom)
-        : [...prev, symptom]
-    );
+  const addSymptom = () => {
+    const cleaned = symptomInput.trim().replace(/\s+/g, ' ');
+    if (!cleaned) return;
+    const exists = symptoms.some((s) => s.toLowerCase() === cleaned.toLowerCase());
+    if (!exists) {
+      setSymptoms((prev) => [...prev, cleaned]);
+    }
+    setSymptomInput('');
+  };
+
+  const removeSymptom = (symptom) => {
+    setSymptoms((prev) => prev.filter((s) => s !== symptom));
+  };
+
+  const handleSymptomKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addSymptom();
+    }
   };
 
   const handleSubmit = () => {
-    if (selectedSymptoms.length === 0) return;
-    onSubmit({ symptoms: selectedSymptoms, severity, notes });
+    // Allow submitting whatever is still typed in the input as a last symptom.
+    const pending = symptomInput.trim().replace(/\s+/g, ' ');
+    const finalSymptoms = [...symptoms];
+    if (
+      pending &&
+      !finalSymptoms.some((s) => s.toLowerCase() === pending.toLowerCase())
+    ) {
+      finalSymptoms.push(pending);
+    }
+    if (finalSymptoms.length === 0) return;
+    onSubmit({ symptoms: finalSymptoms, severity, notes });
   };
 
   return (
     <div className="card shadow-sm border-0">
       <div className="card-body p-4">
         <h4 className="fw-bold mb-4">Join the Queue</h4>
-        <p className="text-secondary small mb-3">Select your primary symptoms</p>
-        <div className="d-flex flex-wrap gap-2 mb-4">
-          {PRIMARY_SYMPTOMS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={`symptom-badge ${selectedSymptoms.includes(s) ? 'selected' : ''}`}
-              onClick={() => toggleSymptom(s)}
-            >
-              {s}
-            </button>
-          ))}
+        <label htmlFor="symptom-input" className="form-label fw-semibold">
+          Your Symptoms
+        </label>
+        <p className="text-secondary small mb-2">
+          Type each symptom and press Enter or Add. You can list as many as you need.
+        </p>
+        <div className="input-group mb-2">
+          <input
+            id="symptom-input"
+            type="text"
+            className="form-control"
+            placeholder="e.g. Chest pain, dizziness, fever..."
+            value={symptomInput}
+            onChange={(e) => setSymptomInput(e.target.value)}
+            onKeyDown={handleSymptomKeyDown}
+            disabled={submitting}
+          />
+          <button
+            type="button"
+            className="btn btn-outline-teal"
+            onClick={addSymptom}
+            disabled={submitting || !symptomInput.trim()}
+          >
+            Add
+          </button>
         </div>
+        {symptoms.length > 0 && (
+          <div className="d-flex flex-wrap gap-2 mb-4">
+            {symptoms.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="symptom-badge selected"
+                onClick={() => removeSymptom(s)}
+                title="Click to remove"
+              >
+                {s} <i className="bi bi-x-lg ms-1" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
+        {symptoms.length === 0 && <div className="mb-4" />}
 
         <label className="form-label fw-semibold d-flex justify-content-between">
           Pain / Severity Level
@@ -116,9 +167,9 @@ function JoinQueueForm({ onSubmit, submitting, error }) {
           onChange={(e) => setNotes(e.target.value)}
         />
 
-        {showWarning && (
+        {showWarning && !symptomInput.trim() && (
           <div className="alert-amber mb-3">
-            ⚠️ Please select a primary symptom to continue.
+            Please add at least one symptom to continue.
           </div>
         )}
 
@@ -133,7 +184,7 @@ function JoinQueueForm({ onSubmit, submitting, error }) {
             type="button"
             className="btn btn-teal px-5 py-2"
             onClick={handleSubmit}
-            disabled={showWarning || submitting}
+            disabled={(showWarning && !symptomInput.trim()) || submitting}
           >
             {submitting ? 'Analyzing with AI…' : 'Submit & Get Token'}
           </button>
@@ -227,9 +278,15 @@ function LiveTracking({ status, loading }) {
 
   return (
     <div>
-      <h2 className="fw-bold mb-4">
-        Hello, {user?.fullName?.split(' ')[0] || 'there'} 👋
-      </h2>
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+        <h2 className="fw-bold mb-0">
+          Hello, {user?.fullName?.split(' ')[0] || 'there'} 👋
+        </h2>
+        <span className="small text-muted d-flex align-items-center gap-1">
+          <span className="spinner-grow spinner-grow-sm text-teal" role="status" style={{ width: '0.55rem', height: '0.55rem' }} />
+          Live updates every 10s
+        </span>
+      </div>
       <div className="row g-3 mb-4">
         <div className="col-6 col-md-3">
           <div className="status-block">
@@ -241,6 +298,7 @@ function LiveTracking({ status, loading }) {
           <div className="status-block">
             <div className="label">Est. Wait Time</div>
             <div className="value">{estimatedWaitMinutes} min</div>
+            <div className="small text-muted">Updates live</div>
           </div>
         </div>
         <div className="col-6 col-md-3">
@@ -331,10 +389,30 @@ function VisitHistory({ history, loading }) {
     );
   }
 
+  const followUps = history.filter((row) => row.followUpRequired);
+
   return (
     <div className="card shadow-sm border-0">
       <div className="card-body p-4">
         <h4 className="fw-bold mb-4">Visit History</h4>
+
+        {followUps.length > 0 && (
+          <div className="alert alert-warning d-flex align-items-start gap-2 mb-4" role="alert">
+            <i className="bi bi-calendar-check fs-5" />
+            <div>
+              <div className="fw-bold small mb-1">You have {followUps.length} follow-up visit(s) recommended by your provider</div>
+              <ul className="small mb-0 ps-3">
+                {followUps.map((row) => (
+                  <li key={row.token}>
+                    {row.followUpDate ? formatDate(row.followUpDate) : 'Date to be confirmed'}
+                    {row.followUpNotes ? ` — ${row.followUpNotes}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
         {history.length === 0 ? (
           <p className="text-secondary mb-0">No visits yet.</p>
         ) : (
@@ -418,6 +496,18 @@ function VisitHistory({ history, loading }) {
                                   </div>
                                 )}
                               </div>
+
+                              {row.followUpRequired && (
+                                <div className="bg-warning bg-opacity-10 border border-warning-subtle p-3 rounded mt-3">
+                                  <div className="fw-bold text-warning-emphasis small mb-1">
+                                    <i className="bi bi-calendar-check me-1" /> Follow-up Appointment
+                                    {row.followUpDate ? ` — ${formatDate(row.followUpDate)}` : ''}
+                                  </div>
+                                  <p className="small mb-0 text-secondary">
+                                    {row.followUpNotes || 'Your provider has requested a follow-up visit.'}
+                                  </p>
+                                </div>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -447,19 +537,19 @@ export default function PatientPortal() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  const loadStatus = async () => {
-    setLoadingStatus(true);
+  const loadStatus = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoadingStatus(true);
     try {
       const data = await api.myQueueStatus();
       setQueueStatus(data);
     } catch {
       setQueueStatus(null);
     } finally {
-      setLoadingStatus(false);
+      if (!silent) setLoadingStatus(false);
     }
-  };
+  }, []);
 
-  const loadHistory = async () => {
+  const loadHistory = useCallback(async () => {
     setLoadingHistory(true);
     try {
       const data = await api.myHistory();
@@ -469,16 +559,23 @@ export default function PatientPortal() {
     } finally {
       setLoadingHistory(false);
     }
-  };
+  }, []);
+
+  // Continuously refresh queue position / estimated wait while tracking.
+  useEffect(() => {
+    const isTracking = view === 'tracking' || sidebarTab === 'analysis';
+    if (!isTracking) return undefined;
+
+    loadStatus();
+    const interval = setInterval(() => loadStatus({ silent: true }), 10000);
+    return () => clearInterval(interval);
+  }, [view, sidebarTab, loadStatus]);
 
   useEffect(() => {
-    if (view === 'tracking' || sidebarTab === 'analysis') {
-      loadStatus();
-    }
     if (view === 'history' || sidebarTab === 'history') {
       loadHistory();
     }
-  }, [view, sidebarTab]);
+  }, [view, sidebarTab, loadHistory]);
 
   const handleJoinQueue = async (payload) => {
     setSubmitting(true);

@@ -1,0 +1,21 @@
+@startuml MediQueue_Seq_Register
+title Sequence — Patient Registration
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor Patient
+participant "Sign Up Page" as UI
+participant "API" as API
+database MongoDB as DB
+
+Patient -> UI : Enter name, email,\npassword, date of birth
+UI -> API : POST /api/auth/register
+API -> DB : Check email unique
+API -> API : Hash password (bcrypt)
+API -> DB : Create User (role=patient)
+API -> API : Sign JWT (7 days)
+API --> UI : token + user
+UI -> UI : Store JWT
+UI --> Patient : Redirect to Patient Queue
+
+@enduml

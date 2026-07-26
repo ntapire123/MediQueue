@@ -1,0 +1,55 @@
+@startuml MediQueue_System_Architecture
+title MediQueue — System Architecture (3-Tier)
+
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam ArrowColor #263238
+skinparam ArrowThickness 1.5
+skinparam packageFontStyle bold
+skinparam packageBorderThickness 2
+skinparam componentStyle rectangle
+skinparam componentFontSize 13
+skinparam nodesep 40
+skinparam ranksep 40
+
+top to bottom direction
+
+rectangle "== Presentation Tier\nReact SPA  ·  Vite  ·  React Router" as PRE #BBDEFB {
+  component "**Patient Portal**\nRegister · Join Queue · Tracking · History" as PP #E3F2FD
+  component "**Provider Portal**\nLive Queue · Check-in · Complete Visit" as PR #E3F2FD
+}
+
+rectangle "== Application Tier\nNode.js  ·  Express REST API  ·  JWT Auth" as APP #FFE082 {
+  component "**Auth Module**\nRegister / Login / Token" as AM #FFF8E1
+  component "**Queue Module**\nJoin / Status / Call / Complete" as QM #FFF8E1
+  component "**AI Module**\nTriage / Rx Simplification" as AIM #FFF8E1
+}
+
+rectangle "== Data Tier" as DATA #A5D6A7 {
+  database "**MongoDB (mediqueue)**\nUsers  ·  QueueEntries" as DB #E8F5E9
+}
+
+rectangle "== External Services" as EXT #CE93D8 {
+  component "**Google Gemini API**" as GEM #F3E5F5
+  component "**QR Image Service**" as QR #F3E5F5
+}
+
+' Strict top-down wiring
+PP -[thickness=2]-> AM
+PP -[thickness=2]-> QM
+PR -[thickness=2]-> AM
+PR -[thickness=2]-> QM
+
+AM -[thickness=2]-> DB
+QM -[thickness=2]-> DB
+QM -[thickness=2]-> AIM
+
+AIM -[thickness=2]-> GEM
+PP --> QR
+
+note bottom of PRE
+  HTTPS / JSON  +  Bearer JWT
+end note
+
+@enduml

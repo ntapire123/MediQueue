@@ -56,6 +56,18 @@ const queueEntrySchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    followUpRequired: {
+      type: Boolean,
+      default: false,
+    },
+    followUpDate: {
+      type: String,
+      default: null,
+    },
+    followUpNotes: {
+      type: String,
+      default: null,
+    },
     status: {
       type: String,
       enum: ['waiting', 'called', 'completed', 'cancelled'],
